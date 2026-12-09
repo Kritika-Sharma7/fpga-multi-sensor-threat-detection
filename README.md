@@ -1,5 +1,13 @@
 # FPGA Multi-Sensor Threat Detection Engine
 
+<div align="center">
+<img src="docs/fpga-banner.svg" width="100%" alt="FPGA threat detection — digital hardware architecture" />
+</div>
+
+`Verilog` · `RTL design` · `Icarus Verilog` · `GTKWave`
+
+**Status:** RTL design and simulation milestone; physical FPGA deployment has not been verified.
+
 ## Overview
 
 This project implements a **hardware-first multi-sensor threat detection engine using Verilog**, designed for FPGA deployment.
@@ -20,27 +28,20 @@ This project was developed as part of an **FPGA RTL design and simulation milest
 
 ---
 
-# System Architecture
+## System architecture
 
-The hardware architecture follows a **stream processing pipeline**:
+```mermaid
+flowchart TD
+ A[Audio and motion inputs] --> B[Sensor interface]
+ B --> C[FIFO streaming buffer]
+ C --> D[Feature extractor]
+ D --> E[Sliding window analyzer]
+ E --> F[Pattern detector]
+ F --> G[Threat classification FSM]
+ G --> H[Alert controller]
+```
 
-Sensor Inputs
-↓
-Sensor Interface
-↓
-FIFO Streaming Buffer
-↓
-Feature Extraction Engine
-↓
-Sliding Window Analyzer
-↓
-Parallel Pattern Comparator
-↓
-Threat Classification FSM
-↓
-Alert Controller
-
-The architecture simulates **real-time multi-sensor event detection**.
+Pipeline based on the existing documentation and inspected RTL modules.
 
 ---
 
@@ -81,7 +82,7 @@ Computes signal features from raw sensor values.
 Features computed:
 
 * **Audio Energy**
-  audio_energy = audio_sample × audio_sample
+  The 8-bit audio energy output uses the upper eight bits of the 16-bit squared audio sample.
 
 * **Motion Event Detection**
   motion_event = motion_value > threshold
@@ -121,7 +122,17 @@ MONITOR
 SUSPICIOUS
 CRITICAL
 
-Transitions are triggered by detected sensor patterns.
+```mermaid
+stateDiagram-v2
+ [*] --> SAFE
+ SAFE --> MONITOR: motion_pattern
+ MONITOR --> SUSPICIOUS: audio_pattern
+ SUSPICIOUS --> CRITICAL: combined_pattern
+ CRITICAL --> CRITICAL: latched
+ CRITICAL --> SAFE: reset
+```
+
+The inspected RTL holds each state until its transition condition is met. A synchronous reset returns any state to SAFE; CRITICAL otherwise remains latched.
 
 ---
 
@@ -133,7 +144,7 @@ Generates the final alert signal when the FSM reaches the **CRITICAL state**.
 
 # Simulation
 
-The system is verified using **RTL simulation with Icarus Verilog and GTKWave**.
+The original documentation reports RTL simulation using **Icarus Verilog and GTKWave**. Simulation has not been rerun during this documentation update.
 
 The testbench simulates realistic sensor behavior:
 
@@ -150,17 +161,21 @@ SAFE → MONITOR → SUSPICIOUS → CRITICAL
 
 ---
 
-# Project Structure
+## RTL modules
 
+```text
+rtl/
+├── sensor_interface.v
+├── fifo_stream_buffer.v
+├── feature_extractor.v
+├── sliding_window_analyzer.v
+├── pattern_detector.v
+├── threat_fsm.v
+└── alert_controller.v
 ```
-MINOR_FPGA
-│
-├── rtl
-│   ├── sensor_interface.v
-│   ├── fifo_stream_buffer.v
-│   ├── feature_extractor.v
-│   ├── sliding_window_analyzer.v
-│   ├── pattern_detector.v
-│   ├── threat_fsm.v
-│   ├── alert_c_
-```
+
+## Engineering limitations
+
+The inspected FSM escalates sequentially and requires reset to clear CRITICAL. The sliding window is implemented with four registers and a 4-bit persistence counter. Hardware timing, resource utilization, sensor integration and physical deployment remain unverified. This is an academic detection prototype, not a certified safety system.
+
+<div align="center"><sub>KS / DIGITAL LAB · DESIGNED TO LEARN. BUILT TO CREATE.</sub></div>
